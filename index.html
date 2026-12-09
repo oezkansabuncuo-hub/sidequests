@@ -270,8 +270,9 @@ async function loadShops(){
   const q=`[out:json][timeout:20];(${c[3].map(f=>{const[k,v]=f.split('=');return`nwr["${k}"="${v}"](${bb});`}).join('')});out center 120;`;
   hint('Suche '+c[1]+'-Läden …');
   try{shopAbort?.abort();shopAbort=new AbortController();
-    let d=null;for(const u of ['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),signal:shopAbort.signal});const tx=await r.text();if(r.ok&&tx.startsWith('{')){d=JSON.parse(tx);break}}catch(err){if(err.name==='AbortError')throw err}}
-    if(!d)throw new Error('overpass');let n=0;
+    const ctl=shopAbort,tryU=u=>fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),signal:ctl.signal}).then(r=>r.text().then(tx=>{if(r.ok&&tx.startsWith('{'))return JSON.parse(tx);throw new Error('bad')}));
+    let d;try{d=await Promise.race([Promise.any(['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter'].map(tryU)),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),15000))])}catch(err){if(ctl.signal.aborted){const x=new Error('abort');x.name='AbortError';throw x}throw err}
+    ctl.abort();let n=0;
     for(const el of d.elements||[]){const lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;if(lat==null)continue;const t=el.tags||{};const name=t.name||c[1];const addr=[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' ');
       const m=L.marker([lat,lon],{icon:shopIcon(c[0])}).addTo(shopLayer);
       const div=document.createElement('div');const bEl=document.createElement('b');bEl.textContent=name;div.append(bEl);if(addr){const s=document.createElement('span');s.textContent=addr;div.append(s)}
