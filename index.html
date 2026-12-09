@@ -43,7 +43,7 @@ header h1{font-size:clamp(34px,8vw,48px);text-shadow:0 3px 0 rgba(0,0,0,.35)}
 
 .mapbox{position:relative;margin:16px auto 0;border-radius:18px;overflow:hidden;border:3px solid var(--teal);box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #map{height:min(58vh,480px);background:#b9c6e6}
-.leaflet-tile-pane{filter:sepia(.6) hue-rotate(185deg) saturate(1.6) brightness(1.02)}
+.leaflet-tile-pane{filter:grayscale(1) sepia(.45) hue-rotate(180deg) saturate(2.2) brightness(1.05) contrast(.95)}
 .maphint{position:absolute;left:10px;right:10px;bottom:26px;z-index:500;background:rgba(18,11,36,.9);color:#fff;font-size:14px;padding:10px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .pick .maphint{background:var(--pink)}
 .maphint .btn{min-height:38px;padding:6px 12px;font-size:14px}
@@ -250,7 +250,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* Karte */
 const map=L.map('map',{zoomControl:true,attributionControl:true}).setView([47.70,9.05],10);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const questLayer=L.layerGroup().addTo(map),shopLayer=L.layerGroup().addTo(map);
 let tempPin=null;
 const pinIcon=(k,urgent,isSel)=>L.divIcon({className:'',iconSize:[44,56],iconAnchor:[22,54],html:`<svg class="pinI" viewBox="0 0 44 56"><path d="M22 54 L8 30 A18 18 0 1 1 36 30Z" fill="${urgent?'#ffd166':'#ff3d9a'}" stroke="${isSel?'#ffd166':'#120b24'}" stroke-width="${isSel?4:3}"/><circle cx="22" cy="20" r="12" fill="#120b24"/><use href="#i-${k}" x="12" y="10" width="20" height="20"/></svg>`});
@@ -270,8 +270,8 @@ async function loadShops(){
   const q=`[out:json][timeout:20];(${c[3].map(f=>{const[k,v]=f.split('=');return`nwr["${k}"="${v}"](${bb});`}).join('')});out center 120;`;
   hint('Suche '+c[1]+'-Läden …');
   try{shopAbort?.abort();shopAbort=new AbortController();
-    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),signal:shopAbort.signal});
-    const d=await r.json();let n=0;
+    let d=null;for(const u of ['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter']){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),signal:shopAbort.signal});const tx=await r.text();if(r.ok&&tx.startsWith('{')){d=JSON.parse(tx);break}}catch(err){if(err.name==='AbortError')throw err}}
+    if(!d)throw new Error('overpass');let n=0;
     for(const el of d.elements||[]){const lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;if(lat==null)continue;const t=el.tags||{};const name=t.name||c[1];const addr=[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' ');
       const m=L.marker([lat,lon],{icon:shopIcon(c[0])}).addTo(shopLayer);
       const div=document.createElement('div');const bEl=document.createElement('b');bEl.textContent=name;div.append(bEl);if(addr){const s=document.createElement('span');s.textContent=addr;div.append(s)}
