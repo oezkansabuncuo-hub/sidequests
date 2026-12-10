@@ -221,7 +221,7 @@ const cat=k=>CATS.find(c=>c[0]===k)||CATS[7];
 const town=n=>TOWNS.find(t=>t[0]===n)||TOWNS[0];
 const ico=k=>`<svg viewBox="0 0 24 24"><use href="#i-${k}"/></svg>`;
 const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return JSON.parse(decodeURIComponent(escape(atob(s))))};
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 
 const EMBED={apiKey:"AIzaSyCl5RTQFb1TIKXcP-oRuIo-gkPOVNHBRHk",authDomain:"sidequests-b2531.firebaseapp.com",projectId:"sidequests-b2531",storageBucket:"sidequests-b2531.firebasestorage.app",messagingSenderId:"606417832278",appId:"1:606417832278:web:94034a65642c3e2b82aef7"};
