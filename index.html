@@ -110,19 +110,16 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px;display:flex;gap:10p
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="#fff"/></symbol>
 </svg>
 
-<!-- Einrichtung (nur beim ersten Start) -->
+<!-- Beitreten (wenn keine Welt bekannt ist) -->
 <div id="setup" class="hide">
-  <h1>Side Quests einrichten</h1>
-  <p>Einmalig nötig. Danach bekommst du einen Einladungslink für sie.</p>
-  <ol>
-    <li>In Firebase dein Projekt öffnen, unter Projekteinstellungen die Web-App wählen.</li>
-    <li>Den ganzen Block <code>const firebaseConfig = {…}</code> kopieren.</li>
-    <li>Hier einfügen und auf Weiter tippen.</li>
-  </ol>
-  <label for="cfgIn">Firebase-Konfiguration</label>
-  <textarea id="cfgIn" rows="8" placeholder="const firebaseConfig = { apiKey: &quot;…&quot;, … };"></textarea>
-  <div class="err" id="cfgErr"></div>
-  <div class="row"><button class="btn pink" id="cfgGo" type="button">Weiter</button></div>
+  <h1>Side Quests</h1>
+  <p>Diese App gehört zu einer Quest-Welt. Öffne den Einladungslink, den du bekommen hast, oder füge ihn hier ein.</p>
+  <label for="joinIn">Einladungslink</label>
+  <textarea id="joinIn" rows="3" placeholder="https://…/sidequests/?w=…"></textarea>
+  <div class="err" id="joinErr"></div>
+  <div class="row"><button class="btn pink" id="joinGo" type="button">Beitreten</button></div>
+  <p class="small" style="margin-top:28px">Noch keine Welt? Dann starte eine neue und schick den Link an die andere Person.</p>
+  <div class="row"><button class="btn ghost" id="newWorld" type="button">Neue Welt starten</button></div>
 </div>
 
 <div id="app" class="hide">
@@ -151,7 +148,7 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px;display:flex;gap:10p
   <p class="status" id="status">Verbinde …</p>
   <div id="list"></div>
   <details class="old" id="oldBox"><summary id="oldS">Erledigt (0)</summary><div id="old"></div></details>
-  <footer><button class="btn ghost" id="setB" type="button">Einstellungen</button><button class="btn ghost" id="invB" type="button">Einladungslink</button></footer>
+  <footer><button class="btn ghost" id="setB" type="button">Einstellungen</button><button class="btn ghost" id="invB" type="button">Einladungslink</button><span id="worldId" class="small" style="margin:0"></span></footer>
 </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -186,7 +183,7 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px;display:flex;gap:10p
     <input id="sName" maxlength="20" placeholder="z. B. Lea">
     <p class="small">Erscheint auf jeder Quest: „… wird das zu schätzen wissen“.</p>
     <div class="row"><button class="btn pink" type="submit">Speichern</button><button class="btn ghost" type="button" id="sCancel">Schließen</button></div>
-    <p class="small" style="margin-top:24px">Gerät zurücksetzen löscht nur die Verbindung auf diesem Handy, nicht eure Quests.</p>
+    <p class="small" style="margin-top:24px">Gerät zurücksetzen trennt nur dieses Handy von eurer Welt, eure Quests bleiben erhalten.</p>
     <div class="row"><button class="btn ghost" type="button" id="sReset">Gerät zurücksetzen</button></div>
   </form>
 </div>
@@ -194,7 +191,7 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px;display:flex;gap:10p
 <div class="sheet" id="iSheet" role="dialog" aria-modal="true" aria-labelledby="iT">
   <div class="panel">
     <h2 id="iT">Einladungslink</h2>
-    <p>Schick ihr diesen Link, damit ihr in derselben Quest-Welt seid. Wer ihn öffnet, ist direkt mit euren Quests verbunden. Gib ihn also nur ihr.</p>
+    <p>Schick diesen Link an die andere Person. Wer ihn öffnet, ist direkt mit euren Quests verbunden, gib ihn also nur ihr. Tipp: Erst den Link öffnen, dann über Teilen bzw. ⋮ zum Home-Bildschirm hinzufügen.</p>
     <textarea id="iLink" rows="4" readonly></textarea>
     <div class="row"><button class="btn pink" type="button" id="iCopy">Link kopieren</button><button class="btn ghost" type="button" id="iClose">Schließen</button></div>
   </div>
@@ -227,18 +224,22 @@ const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/
 const b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return[...a].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')};
 
-/* 1) Einladungslink im Adressteil übernehmen */
-if(location.hash.startsWith('#j=')){try{const j=b64d(location.hash.slice(3));if(j.c&&j.r){ls.set('sq-cfg',j.c);ls.set('sq-room',j.r);if(!ls.get('sq-role'))ls.set('sq-role','C')}}catch(e){}history.replaceState(null,'',location.pathname)}
-
-/* 2) Einrichtung */
-function parseCfg(t){const o={};t.replace(/(\w+)\s*:\s*["']([^"']+)["']/g,(m,k,v)=>{o[k]=v});return o.apiKey&&o.projectId&&o.appId?o:null}
-$('cfgGo').onclick=()=>{const c=parseCfg($('cfgIn').value);if(!c){$('cfgErr').textContent='Das sieht nicht vollständig aus. Es müssen apiKey, projectId und appId drin sein.';return}ls.set('sq-cfg',c);if(!ls.get('sq-room'))ls.set('sq-room',rnd(28));ls.set('sq-role','P');location.reload()};
 const EMBED={apiKey:"AIzaSyCl5RTQFb1TIKXcP-oRuIo-gkPOVNHBRHk",authDomain:"sidequests-b2531.firebaseapp.com",projectId:"sidequests-b2531",storageBucket:"sidequests-b2531.firebasestorage.app",messagingSenderId:"606417832278",appId:"1:606417832278:web:94034a65642c3e2b82aef7"};
-let firstRun=false;
-if(!ls.get('sq-cfg'))ls.set('sq-cfg',EMBED);
-if(!ls.get('sq-room')){ls.set('sq-room',rnd(28));ls.set('sq-role','P');firstRun=true}
-const CFG=ls.get('sq-cfg'),ROOM=ls.get('sq-room');
-start()
+const okRoom=r=>typeof r==='string'&&/^[a-z0-9]{20,40}$/.test(r);
+/* Welt aus einem Link oder Code lesen: ?w=…, alter #j=…-Link oder nur der Code */
+function roomFrom(t){t=String(t||'').trim();let m=t.match(/[?&]w=([a-z0-9]{20,40})/);if(m)return m[1];m=t.match(/#j=([\w-]+)/);if(m){try{const j=b64d(m[1]);if(okRoom(j.r))return j.r}catch(e){}}return okRoom(t)?t:null}
+ls.set('sq-cfg',EMBED);
+/* Die Adresse ist die Quelle der Wahrheit: so nimmt ein Icon auf dem Home-Bildschirm die Welt mit */
+const urlRoom=roomFrom(location.href);
+if(urlRoom&&ls.get('sq-room')!==urlRoom){ls.set('sq-room',urlRoom);if(!ls.get('sq-role'))ls.set('sq-role','C')}
+const CFG=EMBED,ROOM=ls.get('sq-room');
+if(okRoom(ROOM)){history.replaceState(null,'',location.pathname+'?w='+ROOM);start()}else{showJoin()}
+
+function showJoin(){
+  $('setup').classList.remove('hide');
+  $('joinGo').onclick=()=>{const r=roomFrom($('joinIn').value);if(!r){$('joinErr').textContent='Das ist kein gültiger Einladungslink. Kopier ihn am besten komplett aus der Nachricht.';return}ls.set('sq-room',r);if(!ls.get('sq-role'))ls.set('sq-role','C');location.replace(location.pathname+'?w='+r)};
+  $('newWorld').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sicher? Dann seid ihr nicht verbunden. Nochmal tippen';return}const r=rnd(28);ls.set('sq-room',r);ls.set('sq-role','P');ls.set('sq-new',1);location.replace(location.pathname+'?w='+r)};
+}
 
 function start(){
 $('app').classList.remove('hide');
@@ -359,14 +360,15 @@ $('form').addEventListener('submit',async e=>{
 $('setB').onclick=()=>{$('sName').value=herName==='Sie'?'':herName;$('sSheet').classList.add('on')};
 $('sCancel').onclick=()=>$('sSheet').classList.remove('on');
 $('sForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('sName').value.trim()||'Sie';herName=n;render();$('sSheet').classList.remove('on');try{await meta.set({name:n},{merge:true})}catch(err){toast('Name nicht gespeichert')}});
-$('sReset').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sicher? Nochmal tippen';return}['sq-cfg','sq-room','sq-role','sq-seen'].forEach(ls.del);location.reload()};
-$('invB').onclick=()=>{$('iLink').value=location.origin+location.pathname+'#j='+b64e({c:CFG,r:ROOM});$('iSheet').classList.add('on')};
+$('sReset').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sicher? Nochmal tippen';return}['sq-cfg','sq-room','sq-role','sq-seen'].forEach(ls.del);location.replace(location.pathname)};
+$('invB').onclick=()=>{$('iLink').value=location.origin+location.pathname+'?w='+ROOM;$('iSheet').classList.add('on')};
 $('iClose').onclick=()=>$('iSheet').classList.remove('on');
 $('iCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('iLink').value);toast('Link kopiert')}catch(e){$('iLink').select();toast('Markieren und kopieren')}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){['sheet','sSheet','iSheet'].forEach(i=>$(i).classList.remove('on'));if(picking)endPick(true)}});
 
 setRole(role);
-if(firstRun){$('invB').click()}
+$('worldId').textContent='Welt: '+ROOM.slice(0,4).toUpperCase();
+if(ls.get('sq-new')){ls.del('sq-new');$('invB').click()}
 }
 }
 </script>
