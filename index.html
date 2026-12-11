@@ -183,6 +183,11 @@ footer{color:var(--mute);font-size:13px;padding:30px 0 50px;display:flex;gap:10p
     <input id="sName" maxlength="20" placeholder="z. B. Lea">
     <p class="small">Erscheint auf jeder Quest: „… wird das zu schätzen wissen“.</p>
     <div class="row"><button class="btn pink" type="submit">Speichern</button><button class="btn ghost" type="button" id="sCancel">Schließen</button></div>
+    <h2 style="font-size:24px;margin-top:26px">Push-Benachrichtigungen</h2>
+    <p class="small">1. Installiere die kostenlose App <b>ntfy</b> (Play Store / App Store).<br>2. Tippe dort auf <b>+</b> und abonniere dieses Thema:</p>
+    <input id="sTopic" readonly>
+    <div class="row"><button class="btn teal" type="button" id="sTopicCopy">Thema kopieren</button></div>
+    <p class="small" id="sTopicInfo"></p>
     <p class="small" style="margin-top:24px">Gerät zurücksetzen trennt nur dieses Handy von eurer Welt, eure Quests bleiben erhalten.</p>
     <div class="row"><button class="btn ghost" type="button" id="sReset">Gerät zurücksetzen</button></div>
   </form>
@@ -206,16 +211,16 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
-/* Kategorien: [key, Label, Google-Suchwort, OSM-Filter] */
+/* Kategorien: [key, Label, Google-Suchwort, erlaubte OSM-Typen, Suchbegriffe] */
 const CATS=[
- ['cafe','Café','Café',['amenity=cafe']],
- ['dry','Reinigung','Reinigung',['shop=dry_cleaning','shop=laundry']],
- ['shop','Einkauf','Supermarkt',['shop=supermarket','shop=convenience','shop=bakery']],
- ['med','Apotheke','Apotheke',['amenity=pharmacy','shop=chemist']],
- ['gift','Geschenk','Geschenkeladen',['shop=gift','shop=florist','shop=toys']],
- ['food','Essen','Restaurant',['amenity=restaurant','amenity=fast_food']],
- ['home','Möbel','Möbelhaus',['shop=furniture','shop=doityourself','shop=hardware']],
- ['star','Sonstiges','',[]]];
+ ['cafe','Café','Café',['amenity=cafe'],['cafe']],
+ ['dry','Reinigung','Reinigung',['shop=dry_cleaning','shop=laundry'],['dry cleaning','laundry']],
+ ['shop','Einkauf','Supermarkt',['shop=supermarket','shop=convenience','shop=bakery'],['supermarket','convenience store','bakery']],
+ ['med','Apotheke','Apotheke',['amenity=pharmacy','shop=chemist'],['pharmacy','chemist']],
+ ['gift','Geschenk','Geschenkeladen',['shop=gift','shop=florist','shop=toys'],['gift shop','florist','toy shop']],
+ ['food','Essen','Restaurant',['amenity=restaurant','amenity=fast_food'],['restaurant','fast food']],
+ ['home','Möbel','Möbelhaus',['shop=furniture','shop=doityourself','shop=hardware'],['furniture','Baumarkt','hardware store']],
+ ['star','Sonstiges','',[],[]]];
 const TOWNS=[['Konstanz',47.660,9.175],['Kreuzlingen',47.646,9.170],['Allensbach',47.715,9.070],['Reichenau',47.698,9.062],['Radolfzell',47.737,8.970],['Singen',47.759,8.840],['Stockach',47.851,9.008],['Überlingen',47.767,9.160],['Meersburg',47.694,9.271],['Engen',47.856,8.773],['Emmingen-Liptingen',47.932,8.886],['Tuttlingen',47.985,8.818]];
 const cat=k=>CATS.find(c=>c[0]===k)||CATS[7];
 const town=n=>TOWNS.find(t=>t[0]===n)||TOWNS[0];
@@ -249,6 +254,24 @@ let fs=null,col=null,meta=null;
 
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 
+/* Push über ntfy: Thema -p bekommt neue Quests, Thema -c bekommt Rückmeldungen */
+const APPURL=location.origin+location.pathname+'?w='+ROOM,TOPIC={P:'sq-'+ROOM+'-p',C:'sq-'+ROOM+'-c'};
+function notify(to,title,message){try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:TOPIC[to],title,message:message||' ',tags:['video_game'],click:APPURL})}).catch(()=>{})}catch(e){}}
+
+/* App-Icon und Installations-Info, erzeugt im Browser (nimmt die Welt-Adresse mit) */
+try{
+  const draw=n=>{const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),k=n/512;
+    g.fillStyle='#ff3d9a';g.fillRect(0,0,n,n);g.fillStyle='#8a2be2';g.beginPath();g.moveTo(0,n);g.lineTo(n,n*.55);g.lineTo(n,n);g.closePath();g.fill();
+    g.fillStyle='#fff';g.beginPath();g.moveTo(256*k,440*k);g.lineTo(158*k,268*k);g.arc(256*k,210*k,112*k,Math.PI*0.83,Math.PI*0.17);g.closePath();g.fill();
+    g.fillStyle='#120b24';g.beginPath();g.arc(256*k,210*k,56*k,0,Math.PI*2);g.fill();
+    g.fillStyle='#22e3c8';g.beginPath();g.arc(256*k,210*k,26*k,0,Math.PI*2);g.fill();return c.toDataURL('image/png')};
+  const i512=draw(512),i192=draw(192),i180=draw(180);
+  const addLink=(rel,href,extra)=>{const l=document.createElement('link');l.rel=rel;l.href=href;if(extra)Object.assign(l,extra);document.head.append(l)};
+  addLink('apple-touch-icon',i180);addLink('icon',i192);
+  const man={name:'Side Quests',short_name:'Side Quests',id:location.pathname,start_url:APPURL,scope:location.origin+location.pathname,display:'standalone',background_color:'#120b24',theme_color:'#120b24',icons:[{src:i192,sizes:'192x192',type:'image/png'},{src:i512,sizes:'512x512',type:'image/png'},{src:i512,sizes:'512x512',type:'image/png',purpose:'maskable'}]};
+  addLink('manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man)));
+}catch(e){}
+
 /* Karte */
 const map=L.map('map',{zoomControl:true,attributionControl:true}).setView([47.70,9.05],10);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
@@ -261,30 +284,39 @@ let fitted=false;
 function hint(t,btnHtml){$('hintT').textContent=t;$('hintB').innerHTML=btnHtml||''}
 const defHint=()=>hint('Tippe auf einen Pin, um die Quest zu sehen.');
 
-/* Läden aus OpenStreetMap */
+/* Läden aus OpenStreetMap (Nominatim): 'town' = ganzer Ort, 'view' = sichtbarer Ausschnitt */
 let shopAbort=null;
-async function loadShops(){
-  const c=cat(fCat);shopLayer.clearLayers();
-  if(!c[3].length){hint('Tippe auf die Karte, um den Ort zu setzen.',`<button class="btn ghost" type="button" data-h="cancel">Abbrechen</button>`);return}
-  if(map.getZoom()<13){hint('Zoom näher ran, dann zeige ich die Läden.',`<button class="btn ghost" type="button" data-h="cancel">Abbrechen</button>`);return}
-  const b=map.getBounds(),bb=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(x=>x.toFixed(5)).join(',');
-  const q=`[out:json][timeout:20];(${c[3].map(f=>{const[k,v]=f.split('=');return`nwr["${k}"="${v}"](${bb});`}).join('')});out center 120;`;
-  hint('Suche '+c[1]+'-Läden …');
-  try{shopAbort?.abort();shopAbort=new AbortController();
-    const ctl=shopAbort,tryU=u=>fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),signal:ctl.signal}).then(r=>r.text().then(tx=>{if(r.ok&&tx.startsWith('{'))return JSON.parse(tx);throw new Error('bad')}));
-    let d;try{d=await Promise.race([Promise.any(['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter'].map(tryU)),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),25000))])}catch(err){if(ctl.signal.aborted){const x=new Error('abort');x.name='AbortError';throw x}throw err}
-    ctl.abort();let n=0;
-    for(const el of d.elements||[]){const lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;if(lat==null)continue;const t=el.tags||{};const name=t.name||c[1];const addr=[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' ');
-      const m=L.marker([lat,lon],{icon:shopIcon(c[0])}).addTo(shopLayer);
-      const div=document.createElement('div');const bEl=document.createElement('b');bEl.textContent=name;div.append(bEl);if(addr){const s=document.createElement('span');s.textContent=addr;div.append(s)}
-      const btn=document.createElement('button');btn.className='btn pink';btn.style.marginTop='8px';btn.type='button';btn.textContent='Diesen Laden nehmen';btn.onclick=()=>choose({lat,lon,place:name+(addr?', '+addr:'')});div.append(document.createElement('br'),btn);m.bindPopup(div);n++}
-    hint(n?`${n} Läden gefunden. Tippe einen an oder setz einen eigenen Pin.`:'Hier keine Läden gefunden. Verschieb die Karte oder tippe selbst einen Ort an.',`<button class="btn ghost" type="button" data-h="reload">Hier suchen</button><button class="btn ghost" type="button" data-h="cancel">Abbrechen</button>`)}
-  catch(e){if(e.name!=='AbortError')hint('Läden konnten nicht geladen werden. Tippe selbst auf die Karte.',`<button class="btn ghost" type="button" data-h="reload">Nochmal</button><button class="btn ghost" type="button" data-h="cancel">Abbrechen</button>`)}
+const CANCEL_B='<button class="btn ghost" type="button" data-h="cancel">Abbrechen</button>',VIEW_B='<button class="btn ghost" type="button" data-h="reload">Hier suchen</button>';
+async function loadShops(scope){
+  const c=cat(fCat);shopLayer.clearLayers();shopAbort?.abort();
+  if(!c[4].length){hint('Tippe auf die Karte, um den Ort zu setzen.',CANCEL_B);return}
+  let vb;
+  if(scope==='view'){if(map.getZoom()<12){hint('Zoom näher ran, dann suche ich in diesem Ausschnitt.',CANCEL_B);return}const b=map.getBounds();vb=[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()]}
+  else{const t=town($('fTown').value);vb=[t[2]-.07,t[1]+.045,t[2]+.07,t[1]-.045]}
+  hint('Suche '+c[1]+'-Läden '+(scope==='view'?'in diesem Ausschnitt':'in ganz '+$('fTown').value)+' …');
+  const ctl=shopAbort=new AbortController(),found=new Map();
+  try{
+    for(let i=0;i<c[4].length;i++){
+      if(i)await new Promise(r=>setTimeout(r,1100));
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=40&bounded=1&accept-language=de&viewbox='+vb.map(x=>x.toFixed(5)).join(',')+'&q='+encodeURIComponent(c[4][i]),{signal:ctl.signal});
+      if(!r.ok)throw new Error('http '+r.status);
+      for(const x of await r.json()){const k=x.osm_type+x.osm_id;if(c[3].includes(x.category+'='+x.type)&&!found.has(k))found.set(k,x)}
+    }
+  }catch(e){if(e.name==='AbortError')return;hint('Läden konnten nicht geladen werden. Tippe selbst auf die Karte.',VIEW_B+CANCEL_B);return}
+  const pts=[];
+  for(const x of found.values()){
+    const lat=+x.lat,lon=+x.lon;if(!isFinite(lat)||!isFinite(lon))continue;const a=x.address||{};const name=x.name||c[1];
+    const addr=[[a.road,a.house_number].filter(Boolean).join(' '),a.suburb||a.village||''].filter(Boolean).join(', ');
+    const m=L.marker([lat,lon],{icon:shopIcon(c[0])}).addTo(shopLayer);pts.push([lat,lon]);
+    const div=document.createElement('div');const bEl=document.createElement('b');bEl.textContent=name;div.append(bEl);if(addr){const s=document.createElement('span');s.textContent=addr;div.append(s)}
+    const btn=document.createElement('button');btn.className='btn pink';btn.style.marginTop='8px';btn.type='button';btn.textContent='Diesen Laden nehmen';btn.onclick=()=>choose({lat,lon,place:name+(addr?', '+addr:'')});div.append(document.createElement('br'),btn);m.bindPopup(div)}
+  if(scope!=='view'&&pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:15});
+  hint(pts.length?`${pts.length} Läden gefunden. Tippe einen an oder setz einen eigenen Pin.`:'Hier keine Läden gefunden. Verschieb die Karte und tippe auf „Hier suchen“ oder setz selbst einen Pin.',VIEW_B+CANCEL_B)
 }
-$('hint').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b)return;if(b.dataset.h==='reload')loadShops();else endPick(true)});
+$('hint').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b)return;if(b.dataset.h==='reload')loadShops('view');else endPick(true)});
 map.on('click',e=>{if(picking)choose({lat:+e.latlng.lat.toFixed(6),lon:+e.latlng.lng.toFixed(6),place:''})});
 
-function startPick(){picking=true;$('sheet').classList.remove('on');$('mapbox').classList.add('pick');questLayer.remove();const t=town($('fTown').value);map.setView([t[1],t[2]],15);$('mapbox').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(loadShops,350)}
+function startPick(){picking=true;$('sheet').classList.remove('on');$('mapbox').classList.add('pick');questLayer.remove();const t=town($('fTown').value);map.setView([t[1],t[2]],13);$('mapbox').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>loadShops('town'),350)}
 function endPick(reopen){picking=false;shopAbort?.abort();$('mapbox').classList.remove('pick');shopLayer.clearLayers();questLayer.addTo(map);defHint();if(reopen)$('sheet').classList.add('on')}
 function choose(p){chosen=p;if(p.place&&!$('fPlace').value)$('fPlace').value=p.place;if(tempPin)tempPin.remove();$('fChosen').textContent=p.place?'Gewählt: '+p.place:'Eigener Pin gesetzt';endPick(true)}
 
@@ -333,8 +365,9 @@ try{
 
 document.body.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b||!col)return;const id=b.dataset.id,a=b.dataset.a;
-  try{if(a==='an'){b.disabled=true;await col.doc(id).update({status:'an'});toast('Quest angenommen')}
-    else if(a==='done'){b.disabled=true;await col.doc(id).update({status:'done',doneTs:Date.now()});toast('Mission erfüllt ♥')}
+  const qt=(quests.find(x=>x.id===id)||{}).title||'Quest';
+  try{if(a==='an'){b.disabled=true;await col.doc(id).update({status:'an'});toast('Quest angenommen');notify('C','Quest angenommen',qt+' ist unterwegs')}
+    else if(a==='done'){b.disabled=true;await col.doc(id).update({status:'done',doneTs:Date.now()});toast('Mission erfüllt ♥');notify('C','Mission erfüllt ♥',qt)}
     else if(a==='del'){if(b.dataset.sure){b.disabled=true;await col.doc(id).delete()}else{b.dataset.sure=1;b.textContent='Wirklich löschen?'}}}
   catch(err){toast('Hat nicht geklappt');b.disabled=false}});
 
@@ -354,10 +387,11 @@ $('form').addEventListener('submit',async e=>{
   /* gewählter Laden: exakte Koordinaten; nur Text: Route per Adresse, Pin in Ortsmitte */
   const pos=chosen?{lat:chosen.lat,lon:chosen.lon}:{lat:+(t[1]+(Math.random()-.5)*.004).toFixed(6),lon:+(t[2]+(Math.random()-.5)*.006).toFixed(6)};
   const q={title,msg:$('fMsg').value.trim(),cat:fCat,town:t[0],place,lat:pos.lat,lon:pos.lon,exact:!!chosen,hearts:fHearts,urgent:$('fUrg').checked,status:'neu',ts:Date.now()};
-  try{await col.add(q);$('sheet').classList.remove('on');toast('Quest gesendet');fitted=false}catch(err){$('fErr').textContent='Senden hat nicht geklappt. Bist du online?'}});
+  try{await col.add(q);$('sheet').classList.remove('on');toast('Quest gesendet');fitted=false;notify('P',(q.urgent?'RIGHT NOW: ':'Neue Quest: ')+q.title,[q.msg,(q.place?q.place+', ':'')+q.town,'+'+q.hearts+' ♥'].filter(Boolean).join(' · '))}catch(err){$('fErr').textContent='Senden hat nicht geklappt. Bist du online?'}});
 
 /* Einstellungen + Einladung */
-$('setB').onclick=()=>{$('sName').value=herName==='Sie'?'':herName;$('sSheet').classList.add('on')};
+$('setB').onclick=()=>{$('sName').value=herName==='Sie'?'':herName;$('sTopic').value=TOPIC[role];$('sTopicInfo').textContent=role==='C'?'Du bekommst eine Nachricht, wenn eine Quest angenommen oder erledigt wurde.':'Du bekommst eine Nachricht bei jeder neuen Quest.';$('sSheet').classList.add('on')};
+$('sTopicCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('sTopic').value);toast('Thema kopiert')}catch(e){$('sTopic').select();toast('Markieren und kopieren')}};
 $('sCancel').onclick=()=>$('sSheet').classList.remove('on');
 $('sForm').addEventListener('submit',async e=>{e.preventDefault();const n=$('sName').value.trim()||'Sie';herName=n;render();$('sSheet').classList.remove('on');try{await meta.set({name:n},{merge:true})}catch(err){toast('Name nicht gespeichert')}});
 $('sReset').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sicher? Nochmal tippen';return}['sq-cfg','sq-room','sq-role','sq-seen'].forEach(ls.del);location.replace(location.pathname)};
